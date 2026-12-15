@@ -58,7 +58,7 @@ flowchart TB
 | NAT gateway | Regional (`availability_mode = "regional"`): one resource for all AZs, no subnet or EIP needed. Requires the IGW |
 | Route tables | One shared public table and one shared private table (enough because the NAT is regional) |
 | S3 gateway endpoint | `com.amazonaws.<region>.s3`, attached to both route tables |
-| Bastion | Latest Amazon Linux 2023 AMI (SSM public parameter), public IP, IMDSv2 required, encrypted gp3 root volume |
+| Bastion | Latest Amazon Linux 2023 AMI (SSM public parameter), public IP optional (`bastion_associate_public_ip`, default `false`), IMDSv2 required, encrypted gp3 root volume |
 | Bastion IAM | Role with `AmazonSSMManagedInstanceCore` and an instance profile |
 | Bastion security group | No inbound rules; all outbound allowed. There is no key pair, so SSH is not available |
 
@@ -111,6 +111,17 @@ Notes:
   backup window, set on the cluster (30 minutes, the RDS minimum). It overlaps
   the 21:30 and 21:40 rules, which is harmless because Aurora backups are
   incremental and storage-level.
+- While the PITR rule is attached, AWS Backup owns the cluster's backup
+  retention, so the cluster uses `aurora_pitr_retention_days` and ignores
+  `aurora_backup_retention_days`. Setting any other value fails with
+  `InvalidParameterValue ... associated with AwsBackupRecoveryPointArn`.
+- The native window has the same restriction: while a PITR recovery point is
+  attached, RDS rejects window changes (`The PreferredBackupWindow can be blank,
+  or you can use the current value`). Keep `aurora_set_native_backup_window = false`
+  in that state. To move the window to 21:20 VNT, set the window before PITR
+  exists (first apply with `create_aurora_backup = false`, `aurora_set_native_backup_window = true`),
+  or delete the continuous recovery point from the vault, apply the window, then
+  re-enable the backup plan.
 - A PITR rule cannot use cold storage, and PITR retention is capped at 35 days.
 - Vault, role and plan are created only when both `create_aurora` and
   `create_aurora_backup` are true. The vault name, plan name and role name are
@@ -181,6 +192,7 @@ The AWS CLI needs the Session Manager plugin installed locally.
 | `bastion_ami_id` | AMI override; `null` uses the latest AL2023 | `null` |
 | `bastion_instance_type` | Instance type | `t3.micro` |
 | `bastion_volume_size` / `_type` / `_encrypted` | Root volume settings | `20` / `gp3` / `true` |
+| `bastion_associate_public_ip` | Assign a public IP to the bastion | `false` |
 | `bastion_volume_tags` | Extra tags for the root volume | `{}` |
 | `create_aurora` | Create the Aurora cluster and its security group | `false` |
 | `aurora_identifier`, `aurora_sg_name` | Cluster ID and security group name (required when `create_aurora` is true) | `null` |
@@ -202,6 +214,7 @@ The AWS CLI needs the Session Manager plugin installed locally.
 | `aurora_pitr_time`, `aurora_pitr_retention_days` | PITR rule time (HH:MM) and retention (1-35) | `21:30`, `35` |
 | `aurora_snapshot_time`, `aurora_snapshot_retention_days` | Snapshot rule time (HH:MM) and retention | `21:40`, `35` |
 | `aurora_native_backup_start` | Start (HH:MM, VNT) of Aurora's native 30-minute backup window | `21:20` |
+| `aurora_set_native_backup_window` | Send the native window to the cluster; `false` leaves it untouched (needed while PITR is attached) | `true` |
 | `create_s3` | Create the S3 bucket | `false` |
 | `s3_bucket_name` | Bucket name (required when `create_s3` is true) | `null` |
 | `s3_force_destroy` | Allow deleting a non-empty bucket | `false` |
@@ -216,7 +229,7 @@ The AWS CLI needs the Session Manager plugin installed locally.
 | `nat_gateway_id` | Regional NAT gateway ID |
 | `s3_gateway_endpoint_id` | S3 gateway endpoint ID |
 | `bastion_instance_id` | Bastion instance ID, used as the SSM target |
-| `bastion_public_ip` | Bastion public IP |
+| `bastion_public_ip` | Bastion public IP (empty unless `bastion_associate_public_ip` is true) |
 | `aurora_endpoint` | Aurora writer endpoint (`null` when not created) |
 | `aurora_reader_endpoint` | Aurora reader endpoint (`null` when not created) |
 | `aurora_master_user_secret_arn` | Secrets Manager ARN of the master password |
@@ -229,9 +242,10 @@ The AWS CLI needs the Session Manager plugin installed locally.
 - The regional NAT gateway needs a recent AWS provider (`~> 6.0`, locked at a
   version that supports `availability_mode`) and is not available in every
   region; check regional NAT support before changing `aws_region`.
-- The bastion is in a public subnet with a public IP so the SSM agent can reach
-  the SSM endpoints through the IGW. To make it private, move it to a private
-  subnet and set `associate_public_ip = false`; it will then reach SSM through
-  the NAT gateway.
+- The bastion sits in a public subnet. With `bastion_associate_public_ip = false`
+  (default) it has no public IP and the SSM agent reaches the SSM endpoints
+  through the regional NAT gateway; set it to `true` to give it a public IP and
+  use the IGW directly. To make it fully private, also move it to a private
+  subnet.
 - Choose a `vpc_cidr_block` that does not overlap other VPCs you may peer or
   attach to a transit gateway.

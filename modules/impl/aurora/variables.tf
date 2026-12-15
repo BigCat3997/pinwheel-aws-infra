@@ -107,6 +107,12 @@ variable "bastion_volume_encrypted" {
   default     = true
 }
 
+variable "bastion_associate_public_ip" {
+  description = "Assign a public IP to the bastion"
+  type        = bool
+  default     = false
+}
+
 variable "bastion_volume_tags" {
   description = "Extra tags for the bastion root volume"
   type        = map(string)
@@ -199,7 +205,7 @@ variable "aurora_ca_cert_identifier" {
 }
 
 variable "aurora_backup_retention_days" {
-  description = "Automated backup retention (1-35)"
+  description = "Automated backup retention (1-35). Ignored when create_aurora_backup is true: aurora_pitr_retention_days is used instead"
   type        = number
   default     = 7
 }
@@ -289,14 +295,20 @@ variable "aurora_snapshot_retention_days" {
   default     = 35
 }
 
+variable "aurora_set_native_backup_window" {
+  description = "Send aurora_native_backup_start to the cluster. Set false while a PITR (continuous) recovery point is attached: RDS then rejects any window change"
+  type        = bool
+  default     = true
+}
+
 variable "aurora_native_backup_start" {
   description = "Start (HH:MM, VNT) of Aurora's native 30-minute automated backup window"
   type        = string
   default     = "21:20"
 
   validation {
-    condition     = can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.aurora_native_backup_start))
-    error_message = "Must be HH:MM (24h)."
+    condition     = can(regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$", var.aurora_native_backup_start))
+    error_message = "Must be H:MM or HH:MM (24h), e.g. 0:35 or 21:20."
   }
 }
 
