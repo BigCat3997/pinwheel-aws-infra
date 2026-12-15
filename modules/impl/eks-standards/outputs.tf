@@ -33,3 +33,8 @@ output "cluster_oidc_issuer" {
   description = "The OIDC issuer URL for IRSA."
   value       = module.local_eks.cluster_oidc_issuer
 }
+
+output "update_kubeconfig_command" {
+  description = "CLI command to add this EKS cluster to your kubeconfig."
+  value       = "aws eks update-kubeconfig --region ${data.aws_region.current.region} --name ${module.local_eks.cluster_name}"
+}
