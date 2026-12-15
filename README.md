@@ -41,8 +41,8 @@ flowchart LR
 
 | Layer | Path | What lives here |
 | --- | --- | --- |
-| 🧱 **Base** | [`modules/base`](modules/base) | One resource family each (`vpc`, `sg`, `kms`, `aurora-cluster`, ...). Small, generic, no opinions. |
-| 🏗️ **Impl** | [`modules/impl`](modules/impl) | Complete, runnable architectures that wire base modules together. Each has its own README, `environments/dev.tfvars` and `providers.tf`. |
+| **Base** | [`modules/base`](modules/base) | One resource family each (`vpc`, `sg`, `kms`, `aurora-cluster`, ...). Small, generic, no opinions. |
+| **Impl** | [`modules/impl`](modules/impl) | Complete, runnable architectures that wire base modules together. Each has its own README, `environments/dev.tfvars` and `providers.tf`. |
 
 ## 🚀 Quick start
 

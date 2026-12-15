@@ -130,7 +130,7 @@ module "local_bastion_ec2" {
   instance_type                = var.bastion_instance_type
   subnet_id                    = module.local_subnet.public_subnets[var.bastion_subnet_name]
   security_group_ids           = [module.local_bastion_sg.id]
-  associate_public_ip          = true
+  associate_public_ip          = var.bastion_associate_public_ip
   user_data                    = file("${path.module}/scripts/bastion_ec2_setup.sh")
   volume_size                  = var.bastion_volume_size
   volume_type                  = var.bastion_volume_type
@@ -196,8 +196,10 @@ module "local_aurora" {
   publicly_accessible    = false
   ca_cert_identifier     = var.aurora_ca_cert_identifier
 
-  backup_retention_period    = var.aurora_backup_retention_days
-  backup_window              = local.aurora_backup_window
+  # With a PITR rule, AWS Backup owns the cluster retention and it must equal the rule's delete_after
+  backup_retention_period = var.create_aurora_backup ? var.aurora_pitr_retention_days : var.aurora_backup_retention_days
+  # null = leave the window untouched (required while a PITR recovery point is attached)
+  backup_window              = var.aurora_set_native_backup_window ? local.aurora_backup_window : null
   copy_tags_to_snapshot      = true
   auto_minor_version_upgrade = false
   deletion_protection        = var.aurora_deletion_protection
