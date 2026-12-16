@@ -1,0 +1,1 @@
+Hello from S3. If you can read this from a private instance, the S3 gateway endpoint works.
