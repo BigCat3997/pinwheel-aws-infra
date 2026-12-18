@@ -275,3 +275,15 @@ variable "monitoring_role_arn" {
   type        = string
   default     = null
 }
+
+variable "master_user_secret_rotation_enabled" {
+  description = "Enable automatic rotation of the managed master user secret (only when manage_master_user_password is true)"
+  type        = bool
+  default     = true
+}
+
+variable "master_user_secret_rotation_days" {
+  description = "Days between automatic rotations of the managed master user secret"
+  type        = number
+  default     = 7
+}
