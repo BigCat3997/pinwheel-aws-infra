@@ -1,4 +1,4 @@
-# VPC (3 AZs) with Regional NAT, SSM Bastion and Aurora
+# rds-aurora-postgresql
 
 This implementation builds a VPC spread over three Availability Zones, each
 with a public and a private subnet. An internet gateway serves the public
