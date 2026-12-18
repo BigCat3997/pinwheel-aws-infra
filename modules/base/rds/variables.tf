@@ -277,7 +277,7 @@ variable "monitoring_role_arn" {
 }
 
 variable "master_user_secret_rotation_enabled" {
-  description = "Enable automatic rotation of the managed master user secret (only when manage_master_user_password is true)"
+  description = "Enable automatic rotation of the managed master user secret (only when manage_master_user_password is true); false skips creating the rotation resource"
   type        = bool
   default     = true
 }

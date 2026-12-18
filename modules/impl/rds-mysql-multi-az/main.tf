@@ -293,3 +293,4 @@ module "local_s3" {
   enable_versioning = true
   enable_encryption = true
   tags              = var.tags
+}
