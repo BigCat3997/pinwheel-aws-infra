@@ -1,7 +1,7 @@
 module "local_vpc" {
   source = "../../base/vpc"
 
-  create     = true
+  create     = var.create_vpc
   name       = var.vpc_name
   cidr_block = var.vpc_cidr_block
   tags       = var.tags
@@ -135,7 +135,7 @@ module "local_bastion_ec2" {
   volume_size                  = var.bastion_volume_size
   volume_type                  = var.bastion_volume_type
   volume_encrypted             = var.bastion_volume_encrypted
-  volume_delete_on_termination = true
+  volume_delete_on_termination = var.bastion_volume_delete_on_termination
   volume_tags                  = var.bastion_volume_tags
   tags                         = var.tags
 
@@ -186,28 +186,35 @@ module "local_aurora" {
   database_name   = var.aurora_database_name
   master_username = var.aurora_master_username
 
-  manage_master_user_password         = true
+  manage_master_user_password         = var.aurora_manage_master_user_password
+  master_user_secret_rotation_enabled = var.aurora_master_user_secret_rotation_enabled
+  use_existing_master_secret          = var.aurora_use_existing_master_secret
+  master_secret_arn                   = var.aurora_master_secret_arn
+  master_password_wo_version          = var.aurora_master_password_wo_version
+  master_user_secret_rotation_days    = var.aurora_master_user_secret_rotation_days
   iam_database_authentication_enabled = var.aurora_iam_database_authentication_enabled
   storage_type                        = var.aurora_storage_type
   kms_key_id                          = var.aurora_kms_key_id
 
   subnet_ids             = [for s in var.private_subnets : module.local_subnet.private_subnets[s.name]]
   vpc_security_group_ids = [module.local_aurora_sg[0].id]
-  publicly_accessible    = false
+  publicly_accessible    = var.aurora_publicly_accessible
   ca_cert_identifier     = var.aurora_ca_cert_identifier
 
   # With a PITR rule, AWS Backup owns the cluster retention and it must equal the rule's delete_after
   backup_retention_period = var.create_aurora_backup ? var.aurora_pitr_retention_days : var.aurora_backup_retention_days
   # null = leave the window untouched (required while a PITR recovery point is attached)
   backup_window              = var.aurora_set_native_backup_window ? local.aurora_backup_window : null
-  copy_tags_to_snapshot      = true
-  auto_minor_version_upgrade = false
+  maintenance_window         = var.aurora_maintenance_window
+  apply_immediately          = var.aurora_apply_immediately
+  copy_tags_to_snapshot      = var.aurora_copy_tags_to_snapshot
+  auto_minor_version_upgrade = var.aurora_auto_minor_version_upgrade
   deletion_protection        = var.aurora_deletion_protection
   skip_final_snapshot        = var.aurora_skip_final_snapshot
   final_snapshot_identifier  = "${var.aurora_identifier}-final"
 
   database_insights_mode                = var.aurora_database_insights_mode
-  performance_insights_enabled          = true
+  performance_insights_enabled          = var.aurora_performance_insights_enabled
   performance_insights_retention_period = var.aurora_database_insights_mode == "advanced" ? 465 : 7
   monitoring_interval                   = 60
   monitoring_role_name                  = var.aurora_monitoring_role_name
@@ -261,7 +268,7 @@ module "local_s3" {
 
   bucket_name       = var.s3_bucket_name
   force_destroy     = var.s3_force_destroy
-  enable_versioning = true
-  enable_encryption = true
+  enable_versioning = var.s3_enable_versioning
+  enable_encryption = var.s3_enable_encryption
   tags              = var.tags
 }

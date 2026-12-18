@@ -65,6 +65,36 @@ variable "master_user_secret_kms_key_id" {
   default     = null
 }
 
+variable "master_user_secret_rotation_enabled" {
+  description = "Enable automatic rotation of the managed master user secret (only when manage_master_user_password is true)"
+  type        = bool
+  default     = true
+}
+
+variable "master_user_secret_rotation_days" {
+  description = "Days between automatic rotations of the managed master user secret"
+  type        = number
+  default     = 7
+}
+
+variable "use_existing_master_secret" {
+  description = "Read the master password from an existing Secrets Manager secret (ephemeral, write-only); opposite of manage_master_user_password"
+  type        = bool
+  default     = false
+}
+
+variable "master_secret_arn" {
+  description = "ARN or name of the existing secret whose secret string is the master password; required when use_existing_master_secret is true"
+  type        = string
+  default     = null
+}
+
+variable "master_password_wo_version" {
+  description = "Increment to make Terraform send the (write-only) master password again, e.g. after the secret changes"
+  type        = number
+  default     = 1
+}
+
 variable "master_password" {
   description = "Master password when manage_master_user_password is false"
   type        = string

@@ -240,7 +240,7 @@ variable "aurora_log_exports" {
   default     = ["iam-db-auth-error", "instance", "postgresql"]
 }
 
-# Aurora AWS Backup (times are HH:MM in aurora_backup_timezone, default VNT)
+# Aurora AWS Backup (times are HH:MM in aurora_backup_timezone, UTC)
 variable "create_aurora_backup" {
   description = "Create the AWS Backup plan for Aurora (requires create_aurora)"
   type        = bool
@@ -266,15 +266,15 @@ variable "aurora_backup_role_name" {
 }
 
 variable "aurora_backup_timezone" {
-  description = "IANA timezone for the AWS Backup rule schedules (VNT = Asia/Ho_Chi_Minh, UTC+7)"
+  description = "IANA timezone for the AWS Backup rule schedules "
   type        = string
-  default     = "Asia/Ho_Chi_Minh"
+  default     = "UTC"
 }
 
 variable "aurora_pitr_time" {
-  description = "Time (HH:MM) of the continuous backup (PITR) rule"
+  description = "Time (HH:MM, UTC) of the continuous backup (PITR) rule"
   type        = string
-  default     = "21:30"
+  default     = "14:30"
 }
 
 variable "aurora_pitr_retention_days" {
@@ -284,9 +284,9 @@ variable "aurora_pitr_retention_days" {
 }
 
 variable "aurora_snapshot_time" {
-  description = "Time (HH:MM) of the snapshot backup rule"
+  description = "Time (HH:MM, UTC) of the snapshot backup rule"
   type        = string
-  default     = "21:40"
+  default     = "14:40"
 }
 
 variable "aurora_snapshot_retention_days" {
@@ -302,14 +302,19 @@ variable "aurora_set_native_backup_window" {
 }
 
 variable "aurora_native_backup_start" {
-  description = "Start (HH:MM, VNT) of Aurora's native 30-minute automated backup window"
+  description = "Start (HH:MM, UTC) of Aurora's native 30-minute automated backup window"
   type        = string
-  default     = "21:20"
+  default     = "14:20"
 
   validation {
     condition     = can(regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$", var.aurora_native_backup_start))
-    error_message = "Must be H:MM or HH:MM (24h), e.g. 0:35 or 21:20."
+    error_message = "Must be H:MM or HH:MM (24h), e.g. 0:35 or 14:20."
   }
+}
+
+variable "aurora_maintenance_window" {
+  description = "Weekly maintenance window in UTC (ddd:hh24:mi-ddd:hh24:mi), 30 minutes min"
+  type        = string
 }
 
 # S3 bucket
@@ -329,4 +334,94 @@ variable "s3_force_destroy" {
   description = "Allow deleting a non-empty bucket"
   type        = bool
   default     = false
+}
+
+variable "create_vpc" {
+  description = "Create the VPC"
+  type        = bool
+  default     = true
+}
+
+variable "bastion_volume_delete_on_termination" {
+  description = "Delete the bastion root volume when the instance terminates"
+  type        = bool
+  default     = true
+}
+
+variable "aurora_manage_master_user_password" {
+  description = "Let RDS manage the master password in Secrets Manager"
+  type        = bool
+  default     = true
+}
+
+variable "aurora_publicly_accessible" {
+  description = "Make Aurora instances publicly accessible"
+  type        = bool
+  default     = false
+}
+
+variable "aurora_apply_immediately" {
+  description = "Apply Aurora modifications immediately instead of in the maintenance window"
+  type        = bool
+  default     = true
+}
+
+variable "aurora_copy_tags_to_snapshot" {
+  description = "Copy cluster tags to snapshots"
+  type        = bool
+  default     = true
+}
+
+variable "aurora_auto_minor_version_upgrade" {
+  description = "Enable automatic minor version upgrades"
+  type        = bool
+  default     = false
+}
+
+variable "aurora_performance_insights_enabled" {
+  description = "Enable Performance Insights"
+  type        = bool
+  default     = true
+}
+
+variable "s3_enable_versioning" {
+  description = "Enable S3 bucket versioning"
+  type        = bool
+  default     = true
+}
+
+variable "s3_enable_encryption" {
+  description = "Enable S3 bucket encryption"
+  type        = bool
+  default     = true
+}
+
+variable "aurora_master_user_secret_rotation_enabled" {
+  description = "Enable automatic rotation of the RDS-managed master user secret (only used when aurora_manage_master_user_password is true)"
+  type        = bool
+  default     = true
+}
+
+variable "aurora_master_user_secret_rotation_days" {
+  description = "Days between automatic rotations of the managed master user secret"
+  type        = number
+  default     = 7
+}
+
+variable "aurora_use_existing_master_secret" {
+  description = "Read the master password from an existing Secrets Manager secret (ephemeral, write-only). Requires aurora_manage_master_user_password = false"
+  type        = bool
+  default     = false
+}
+
+variable "aurora_master_secret_arn" {
+  description = "ARN or name of the existing secret whose secret string is the master password; required when aurora_use_existing_master_secret is true"
+  type        = string
+  default     = null
+}
+
+variable "aurora_master_password_wo_version" {
+  description = "Increment to resend the master password from the secret to RDS (write-only values are not tracked in state)"
+  type        = number
+  default     = 1
 }
