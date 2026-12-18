@@ -233,3 +233,45 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "auto_minor_version_upgrade" {
+  description = "Enable automatic minor version upgrades; null keeps the AWS default"
+  type        = bool
+  default     = null
+}
+
+variable "iam_database_authentication_enabled" {
+  description = "Enable IAM database authentication; null keeps the AWS default"
+  type        = bool
+  default     = null
+}
+
+variable "database_insights_mode" {
+  description = "Database Insights mode: standard or advanced; null keeps the AWS default"
+  type        = string
+  default     = null
+}
+
+variable "performance_insights_enabled" {
+  description = "Enable Performance Insights (required for advanced Database Insights); null keeps the AWS default"
+  type        = bool
+  default     = null
+}
+
+variable "performance_insights_retention_period" {
+  description = "Performance Insights retention in days (465 for advanced mode); null keeps the AWS default"
+  type        = number
+  default     = null
+}
+
+variable "monitoring_interval" {
+  description = "Enhanced Monitoring interval in seconds (0 disables); null keeps the AWS default"
+  type        = number
+  default     = null
+}
+
+variable "monitoring_role_arn" {
+  description = "IAM role ARN for Enhanced Monitoring; null keeps the AWS default"
+  type        = string
+  default     = null
+}

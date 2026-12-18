@@ -64,7 +64,18 @@ resource "aws_db_instance" "this" {
   ca_cert_identifier              = var.ca_cert_identifier
   enabled_cloudwatch_logs_exports = local.effective_enabled_cloudwatch_logs_exports
 
+  auto_minor_version_upgrade            = var.auto_minor_version_upgrade
+  iam_database_authentication_enabled   = var.iam_database_authentication_enabled
+  database_insights_mode                = var.database_insights_mode
+  performance_insights_enabled          = var.performance_insights_enabled
+  performance_insights_retention_period = var.performance_insights_retention_period
+  monitoring_interval                   = var.monitoring_interval
+  monitoring_role_arn                   = var.monitoring_role_arn
+
   tags = var.tags
+
+  # Create the log groups first, otherwise RDS creates them and Terraform fails with "already exists"
+  depends_on = [aws_cloudwatch_log_group.rds]
 
   lifecycle {
     precondition {
@@ -134,7 +145,18 @@ resource "aws_db_instance" "this_managed" {
   ca_cert_identifier              = var.ca_cert_identifier
   enabled_cloudwatch_logs_exports = local.effective_enabled_cloudwatch_logs_exports
 
+  auto_minor_version_upgrade            = var.auto_minor_version_upgrade
+  iam_database_authentication_enabled   = var.iam_database_authentication_enabled
+  database_insights_mode                = var.database_insights_mode
+  performance_insights_enabled          = var.performance_insights_enabled
+  performance_insights_retention_period = var.performance_insights_retention_period
+  monitoring_interval                   = var.monitoring_interval
+  monitoring_role_arn                   = var.monitoring_role_arn
+
   tags = var.tags
+
+  # Create the log groups first, otherwise RDS creates them and Terraform fails with "already exists"
+  depends_on = [aws_cloudwatch_log_group.rds]
 
   lifecycle {
     precondition {
