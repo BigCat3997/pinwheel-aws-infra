@@ -77,7 +77,7 @@ defaults mirror the console settings:
 | Storage | Aurora Standard, encrypted with `aws/rds`, port 5432, CA `rds-ca-rsa2048-g1` |
 | Access | Not public; the security group allows 5432 only from the bastion security group |
 | Monitoring | Database Insights Advanced (465-day Performance Insights), Enhanced Monitoring at 60s with role `rds-monitoring-role`, logs `postgresql`, `iam-db-auth-error`, `instance` exported to CloudWatch |
-| Backup / maintenance | 7-day native retention, native backup window 21:20 VNT (`14:20-14:50` UTC), tags copied to snapshots, auto minor upgrades, deletion protection on |
+| Backup / maintenance | 7-day native retention, native backup window `14:20-14:50` UTC, maintenance window `sun:16:30-sun:17:00` UTC (`aurora_maintenance_window`), tags copied to snapshots, auto minor upgrades, deletion protection on |
 
 Because deletion protection is on and a final snapshot is required, set
 `aurora_deletion_protection = false` (and optionally `aurora_skip_final_snapshot = true`)
@@ -96,20 +96,19 @@ cluster with AWS Backup. The plan is built by the base module
 [`modules/base/backup-plan`](../../base/backup-plan), with a vault
 (`backup-vault`) and a service role (`iam-role`, AWS Backup managed policies for
 backup and restore). The selection is the Aurora cluster ARN only. All times are
-Vietnam time (VNT, UTC+7); rule schedules use the `Asia/Ho_Chi_Minh` timezone
-(`aurora_backup_timezone`), so no manual UTC conversion is needed.
+UTC; rule schedules use the `UTC` timezone (`aurora_backup_timezone`).
 
-| Item | Time (VNT) | Details |
+| Item | Time (UTC) | Details |
 | --- | --- | --- |
-| Rule `aurora-pitr` | 21:30 | Continuous backup (PITR), `cron(30 21 * * ? *)`, retention 1-35 days (`aurora_pitr_retention_days`, default 35) |
-| Rule `aurora-snapshot` | 21:40 | Regular snapshot backup, `cron(40 21 * * ? *)`, retention `aurora_snapshot_retention_days` (default 35) |
-| Aurora native backup window | 21:20 | `aurora_native_backup_start`, converted to `14:20-14:50` UTC and set as the cluster `backup_window`; also shown by the `aurora_backup_window_utc` output |
+| Rule `aurora-pitr` | 14:30 | Continuous backup (PITR), `cron(30 14 * * ? *)`, retention 1-35 days (`aurora_pitr_retention_days`, default 35) |
+| Rule `aurora-snapshot` | 14:40 | Regular snapshot backup, `cron(40 14 * * ? *)`, retention `aurora_snapshot_retention_days` (default 35) |
+| Aurora native backup window | 14:20 | `aurora_native_backup_start`, 30 minutes from the start, set as the cluster `backup_window`; also shown by the `aurora_backup_window_utc` output |
 
 Notes:
 
 - The native window is not an AWS Backup rule: it is the cluster's own automated
   backup window, set on the cluster (30 minutes, the RDS minimum). It overlaps
-  the 21:30 and 21:40 rules, which is harmless because Aurora backups are
+  the 14:30 and 14:40 rules, which is harmless because Aurora backups are
   incremental and storage-level.
 - While the PITR rule is attached, AWS Backup owns the cluster's backup
   retention, so the cluster uses `aurora_pitr_retention_days` and ignores
@@ -118,7 +117,7 @@ Notes:
 - The native window has the same restriction: while a PITR recovery point is
   attached, RDS rejects window changes (`The PreferredBackupWindow can be blank,
   or you can use the current value`). Keep `aurora_set_native_backup_window = false`
-  in that state. To move the window to 21:20 VNT, set the window before PITR
+  in that state. To move the window to 14:20 UTC, set the window before PITR
   exists (first apply with `create_aurora_backup = false`, `aurora_set_native_backup_window = true`),
   or delete the continuous recovery point from the vault, apply the window, then
   re-enable the backup plan.
@@ -144,7 +143,7 @@ access. `s3_force_destroy` allows deleting a non-empty bucket.
 aurora/
 ├── main.tf            # VPC, NAT, endpoint, bastion, Aurora, backup plan
 ├── variables.tf
-├── locals.tf          # VNT -> UTC backup window, backup rules
+├── locals.tf          # UTC backup window, backup rules
 ├── outputs.tf
 ├── data.tf            # AL2023 AMI lookup
 ├── providers.tf
@@ -210,10 +209,10 @@ The AWS CLI needs the Session Manager plugin installed locally.
 | `aurora_monitoring_role_name` | Enhanced Monitoring role name | `rds-monitoring-role` |
 | `create_aurora_backup` | Create the AWS Backup plan for Aurora (requires `create_aurora`) | `false` |
 | `aurora_backup_plan_name`, `aurora_backup_vault_name`, `aurora_backup_role_name` | Backup plan, vault and IAM role names (required when `create_aurora_backup` is true) | `null` |
-| `aurora_backup_timezone` | IANA timezone of the rule schedules | `Asia/Ho_Chi_Minh` |
-| `aurora_pitr_time`, `aurora_pitr_retention_days` | PITR rule time (HH:MM) and retention (1-35) | `21:30`, `35` |
-| `aurora_snapshot_time`, `aurora_snapshot_retention_days` | Snapshot rule time (HH:MM) and retention | `21:40`, `35` |
-| `aurora_native_backup_start` | Start (HH:MM, VNT) of Aurora's native 30-minute backup window | `21:20` |
+| `aurora_backup_timezone` | IANA timezone of the rule schedules | `UTC` |
+| `aurora_pitr_time`, `aurora_pitr_retention_days` | PITR rule time (HH:MM) and retention (1-35) | `14:30`, `35` |
+| `aurora_snapshot_time`, `aurora_snapshot_retention_days` | Snapshot rule time (HH:MM) and retention | `14:40`, `35` |
+| `aurora_native_backup_start` | Start (HH:MM, UTC) of Aurora's native 30-minute backup window | `14:20` |
 | `aurora_set_native_backup_window` | Send the native window to the cluster; `false` leaves it untouched (needed while PITR is attached) | `true` |
 | `create_s3` | Create the S3 bucket | `false` |
 | `s3_bucket_name` | Bucket name (required when `create_s3` is true) | `null` |

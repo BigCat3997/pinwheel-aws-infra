@@ -7,6 +7,25 @@ resource "aws_db_subnet_group" "this" {
   })
 }
 
+# Existing secret holding the master password, read ephemerally so it never reaches plan/state
+ephemeral "aws_secretsmanager_secret_version" "master_password" {
+  count = var.use_existing_master_secret ? 1 : 0
+
+  secret_id = var.master_secret_arn
+}
+
+# Rotation of the RDS-managed master secret (RDS rotates it every 7 days by default)
+resource "aws_secretsmanager_secret_rotation" "master_user" {
+  count = var.manage_master_user_password ? 1 : 0
+
+  secret_id        = aws_rds_cluster.this.master_user_secret[0].secret_arn
+  rotation_enabled = var.master_user_secret_rotation_enabled
+
+  rotation_rules {
+    automatically_after_days = var.master_user_secret_rotation_days
+  }
+}
+
 # Pre-create the export log groups so retention is controlled
 resource "aws_cloudwatch_log_group" "this" {
   for_each = toset(var.enabled_cloudwatch_logs_exports)
@@ -54,7 +73,9 @@ resource "aws_rds_cluster" "this" {
   master_username               = var.master_username
   manage_master_user_password   = var.manage_master_user_password ? true : null
   master_user_secret_kms_key_id = var.manage_master_user_password ? var.master_user_secret_kms_key_id : null
-  master_password               = var.manage_master_user_password ? null : var.master_password
+  master_password               = var.manage_master_user_password || var.use_existing_master_secret ? null : var.master_password
+  master_password_wo            = var.use_existing_master_secret ? ephemeral.aws_secretsmanager_secret_version.master_password[0].secret_string : null
+  master_password_wo_version    = var.use_existing_master_secret ? var.master_password_wo_version : null
 
   iam_database_authentication_enabled = var.iam_database_authentication_enabled
 
@@ -97,8 +118,18 @@ resource "aws_rds_cluster" "this" {
     }
 
     precondition {
-      condition     = var.manage_master_user_password || var.master_password != null
-      error_message = "master_password must be provided when manage_master_user_password is false."
+      condition     = var.manage_master_user_password || var.use_existing_master_secret || var.master_password != null
+      error_message = "master_password must be provided when manage_master_user_password and use_existing_master_secret are both false."
+    }
+
+    precondition {
+      condition     = !(var.manage_master_user_password && var.use_existing_master_secret)
+      error_message = "manage_master_user_password and use_existing_master_secret are mutually exclusive."
+    }
+
+    precondition {
+      condition     = !var.use_existing_master_secret || var.master_secret_arn != null
+      error_message = "master_secret_arn must be set when use_existing_master_secret is true."
     }
 
     precondition {
