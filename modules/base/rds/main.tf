@@ -212,3 +212,14 @@ resource "null_resource" "bootstrap_databases" {
 
   depends_on = [aws_db_instance.this, aws_db_instance.this_managed]
 }
+
+# Rotation of the RDS-managed master secret (RDS rotates it every 7 days by default)
+resource "aws_secretsmanager_secret_rotation" "master_user" {
+  count = var.manage_master_user_password && var.master_user_secret_rotation_enabled ? 1 : 0
+
+  secret_id = aws_db_instance.this_managed[0].master_user_secret[0].secret_arn
+
+  rotation_rules {
+    automatically_after_days = var.master_user_secret_rotation_days
+  }
+}
